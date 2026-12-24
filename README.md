@@ -160,9 +160,26 @@ complete security boundary.
 ## Part 7 — Monitoring and cost
 
 Keep the gateway running on port 8001. Configure Prometheus to scrape
-`host.minikube.internal:8001/metrics` using `monitoring/values-llm.yaml`,
-then verify token and latency panels in Grafana. Update `COST.md` only with
-actual measurements and a transparent calculation.
+`host.minikube.internal:8001/metrics` using `monitoring/values-llm.yaml`.
+Install the auto-provisioned dashboard ConfigMap into the monitoring namespace:
+
+```bash
+kubectl apply -f monitoring/llm-dashboard-configmap.yaml
+```
+
+The dashboard contains request rate, prompt/generated token rate, p95 request
+latency, p95 time-to-first-token, and total generated tokens. The Grafana
+sidecar in `monitoring/values.yaml` discovers ConfigMaps labelled
+`grafana_dashboard: "1"`. Verify the panels after Prometheus has scraped the
+gateway. Unit tests validate the gateway metric exposition; the live CI job
+also exercises the gateway. Update `COST.md` only with actual measurements
+and a transparent calculation.
+
+The live GitHub Actions job starts an ephemeral MLflow tracking server and
+runs the live RAG/refusal evaluation with `MLFLOW_TRACKING_URI` configured.
+Its downloadable artifact includes the evaluation report and MLflow backend
+files as CI evidence. This verifies CI tracing, but is not a substitute for
+screenshots from a persistent personal MLflow/Grafana deployment.
 
 ## Validation status
 
