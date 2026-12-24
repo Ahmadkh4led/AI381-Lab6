@@ -11,9 +11,13 @@ This repository extends the Lab 5 churn-prediction service with a CPU-served
 large language model (LLM), a bilingual retrieval-augmented generation (RAG)
 agent, MLflow tracing, automated evaluation, guardrails, and monitoring.
 
-The Lab 6 serving path is **vLLM on CPU** with **Qwen3-0.6B** and its
-OpenAI-compatible API. Ollama files remain in the repository as legacy
-starter material; they are not the primary path described here.
+The local serving path uses **vLLM on CPU** with **Qwen3-0.6B** and its
+OpenAI-compatible API. This project is proceeding without an Azure account.
+
+> **Submission limitation:** The official Lab 6 brief asks for Azure Container
+> Apps deployment, a public endpoint, and a cloud benchmark. The local-only
+> alternative below does not satisfy those cloud-specific requirements. Confirm
+> with the instructor whether this substitute is accepted.
 
 ## Architecture
 
@@ -21,16 +25,9 @@ starter material; they are not the primary path described here.
 User question
     |
     v
-Input guardrails (length, PII, prompt injection)
-    |
-    v
-RAG agent <---- TF-IDF retrieval <---- English/Arabic documents
-    |
-    +---- optional predict_churn tool ----> Lab 5 /predict API
-    |
-    v
-vLLM CPU (Qwen3-0.6B, OpenAI-compatible API)
-    |
+Input guardrails -> bilingual RAG retrieval -> vLLM CPU
+    |                       |
+    |                       +-> optional Lab 5 /predict tool
     v
 Answer + source references
 
@@ -38,31 +35,20 @@ MLflow traces: retrieval, agent, tool and LLM/token usage
 Prometheus/Grafana: gateway request, token and latency metrics
 ```
 
-## Lab requirements and implementation map
+## Implementation map
 
-| Part | Required outcome | Main files |
+| Part | Local implementation | Main files |
 |---|---|---|
-| 1. LLM serving | vLLM CPU, Qwen3-0.6B, OpenAI-compatible API; TTFT and tokens/s at concurrency 1 and 4 | `llm/Dockerfile.vllm`, `llm/benchmark.py` |
-| 2. Cloud | Container image, GitHub Actions OIDC deployment to Azure Container Apps (2 vCPU, 4 GiB, scale-to-zero), cloud benchmark and cost/token | `.github/workflows/llm-deploy.yml`, `COST.md` |
+| 1. LLM serving | vLLM CPU, Qwen3-0.6B; local TTFT and tokens/s at concurrency 1 and 4 | `llm/Dockerfile.vllm`, `llm/benchmark.py` |
+| 2. Image packaging | Build and publish vLLM image to GHCR; run locally with 2 vCPU / 4 GiB limits | `.github/workflows/llm-image.yml` |
+| 2. Cloud deployment | Not performed (Azure account unavailable) | `.github/workflows/llm-deploy.yml` retained as reference |
 | 3. RAG agent | Bilingual retrieval and one `/predict` ML API tool | `llm/agent.py`, `llm/retrieval.py`, `llm/docs/` |
-| 4. Tracing | Retrieval, LLM and tool spans; token counts | `llm/agent.py`, MLflow configuration |
-| 5. Evaluation | Golden set with at least 20 questions (at least 5 Arabic), exact match and LLM-as-judge, CI threshold | `llm/eval/`, `.github/workflows/llm-eval.yml` |
-| 6. Guardrails | Input-length and PII checks; prompt-injection rejection and tests | `llm/guardrails.py`, `llm/tests/` |
-| 7. Monitoring/cost | Token and latency panels; updated cost analysis | `llm/gateway.py`, `monitoring/`, `COST.md` |
-
-## Repository layout
-
-- `src/`, `tests/`, `data/`: Lab 5 churn model and API.
-- `llm/`: vLLM image, benchmark, gateway, RAG agent, retrieval and guardrails.
-- `llm/docs/`: English and Arabic knowledge-base documents.
-- `llm/eval/`: golden question set and evaluation runner.
-- `.github/workflows/`: CI, deployment and evaluation automation.
-- `deploy/`, `monitoring/`: Kubernetes and Prometheus/Grafana configuration.
-- `COST.md`: measured performance and cost calculations.
+| 4. Tracing | Retrieval, LLM and tool spans; token counts where supported | `llm/agent.py` |
+| 5. Evaluation | 24 golden questions in English and Arabic, exact match and LLM-as-judge | `llm/eval/` |
+| 6. Guardrails | Input-length, PII and prompt-injection checks | `llm/guardrails.py`, `llm/tests/` |
+| 7. Monitoring/cost | Token and latency panels; local measured cost estimate | `llm/gateway.py`, `monitoring/`, `COST.md` |
 
 ## Local setup
-
-Run these commands from the repository root in WSL:
 
 ```bash
 python3 -m venv .venv
@@ -73,50 +59,49 @@ python -m pytest llm/tests -q
 
 ## Part 1 — Build and run vLLM on CPU
 
-The model is downloaded into the image at build time. The first build can take
-some time and the image requires several gigabytes of disk space.
-
 ```bash
 docker build -f llm/Dockerfile.vllm -t ai381-llm-vllm:local llm
 docker run --rm --shm-size 1g -p 8010:8000 \
-  -e VLLM_CPU_KVCACHE_SPACE=1 \
-  ai381-llm-vllm:local
+  -e VLLM_CPU_KVCACHE_SPACE=1 ai381-llm-vllm:local
 ```
 
-In a second terminal, check the API:
+In another terminal:
 
 ```bash
 curl --fail --show-error http://localhost:8010/v1/models
-```
-
-Then generate a real completion:
-
-```bash
 curl --fail --show-error http://localhost:8010/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{
-    "model": "Qwen/Qwen3-0.6B",
-    "messages": [{"role": "user", "content": "Explain customer churn in one sentence."}],
-    "max_tokens": 64,
-    "temperature": 0
-  }'
+  -d '{"model":"Qwen/Qwen3-0.6B","messages":[{"role":"user","content":"Explain customer churn in one sentence."}],"max_tokens":64,"temperature":0}'
 ```
 
-Run the benchmark against the direct vLLM endpoint:
+Benchmark concurrency 1 and 4:
 
 ```bash
 python -m llm.benchmark --base-url http://localhost:8010/v1 \
   --model Qwen/Qwen3-0.6B --requests 4 --max-tokens 64
 ```
 
-The benchmark records TTFT and aggregate generated tokens per second at
-concurrency 1 and 4. Save the measured output in `COST.md`; do not invent
-benchmark values.
+Record actual TTFT and aggregate output tokens/second in `COST.md`.
+
+## Part 2 — Local-only image packaging substitute
+
+The `llm-image` GitHub Actions workflow builds the vLLM CPU image and pushes
+it to GHCR. It does not deploy to a cloud service. Run the image locally with
+the target resource limits:
+
+```bash
+docker run --rm --cpus 2 --memory 4g --shm-size 1g \
+  -p 8010:8000 -e VLLM_CPU_KVCACHE_SPACE=1 \
+  ghcr.io/<owner>/ai381-lab6-vllm:<commit>
+```
+
+Repeat the benchmark against this constrained endpoint. This simulates the
+target resource size; it is not a cloud benchmark, public endpoint, or Azure
+deployment.
 
 ## Part 3 — RAG agent
 
-Start the Lab 5 API and make it reachable at `http://localhost:8080`
-(for example, with the Lab 5 port-forward command). Configure the LLM endpoint:
+Start the Lab 5 API at `http://localhost:8080`, then configure:
 
 ```bash
 export LLM_BASE_URL=http://localhost:8010/v1
@@ -125,66 +110,51 @@ export CHURN_API_URL=http://localhost:8080
 python -m llm.agent "How much does the Fiber 100 plan cost per month?"
 ```
 
-Ask a customer-risk question to exercise the `predict_churn` tool. The tool
-requires the Lab 5 `/predict` API to be available.
+Ask a customer-risk question to exercise `predict_churn`. The Lab 5 `/predict`
+API must be running for that tool.
 
 ## Part 4 — MLflow tracing
-
-Set `MLFLOW_TRACKING_URI` to the tracking server, then run the agent:
 
 ```bash
 export MLFLOW_TRACKING_URI=http://localhost:5000
 python -m llm.agent "How much does the Fiber 100 plan cost?"
 ```
 
-Inspect the resulting traces in the MLflow UI. LLM autologging records token
-usage when the installed MLflow/OpenAI integration supports the response.
+Inspect retrieval, agent, tool and LLM spans in MLflow. Token usage depends on
+the installed MLflow/OpenAI integration and response metadata.
 
 ## Part 5 — Evaluation
 
-Create `llm/eval/golden.jsonl` from the documented example format. It must
-contain at least 20 questions, including at least 5 Arabic questions. Run:
+The repository includes `llm/eval/golden.jsonl` with 24 English/Arabic
+RAG/refusal questions. Review expected answers against the source documents,
+start vLLM, and run:
 
 ```bash
 python -m llm.eval.run_eval --golden llm/eval/golden.jsonl --threshold 0.7
 ```
 
-The evaluation exits non-zero when the exact-match rate or judge score is
-below the threshold. Tool questions require the Lab 5 API to be reachable.
+GitHub Actions always runs unit tests. Live evaluation runs only if a reachable
+`LLM_BASE_URL` secret is configured; a laptop localhost URL is not reachable
+from GitHub-hosted runners.
 
 ## Part 6 — Guardrails
-
-Guardrails reject oversized input, common PII patterns, and prompt-injection
-attempts before the question reaches the model. Run their tests with:
 
 ```bash
 python -m pytest llm/tests/test_guardrails.py -q
 ```
 
-These deterministic patterns are a teaching safeguard, not a guarantee that
-all personal data or adversarial prompts can be detected.
+The deterministic checks cover input length, common PII formats, and English
+and Arabic prompt-injection patterns. They are a teaching baseline, not a
+complete security boundary.
 
 ## Part 7 — Monitoring and cost
 
-Run the LLM gateway with `LLM_UPSTREAM=http://localhost:8010` if you need
-the gateway metrics endpoint. Prometheus can scrape the gateway on port 8001.
-Update `COST.md` with actual laptop/cloud benchmark measurements and the
-current Azure pricing for the selected region.
-
-## Azure deployment prerequisites
-
-The Azure workflow requires an Azure for Students subscription and GitHub
-repository secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and
-`AZURE_SUBSCRIPTION_ID`, configured for federated OIDC trust. The GHCR
-package must be pullable by Azure Container Apps. Do not commit credentials.
-
-The target size in the lab brief is 2 vCPU / 4 GiB with scale-to-zero. CPU
-inference can be memory-sensitive at this size; the workflow and deployment
-must be validated against the actual subscription and region. A successful
-local run does not prove that the cloud deployment succeeded.
+Run the gateway with `LLM_UPSTREAM=http://localhost:8010` and expose metrics
+on port 8001. Configure Prometheus to scrape the gateway, verify token and
+latency panels, and update `COST.md` with actual local measurements.
 
 ## Validation status
 
-Record results only after running the corresponding check. Do not mark Azure
-deployment, cloud benchmarking, MLflow traces, or evaluation as complete until
-the evidence exists (workflow run, endpoint response, trace, and report).
+Do not claim cloud deployment, a public cloud endpoint, or cloud benchmarking.
+Capture local API responses, benchmark output, evaluation report, MLflow trace
+screenshots, guardrail tests, and monitoring evidence before submission.
