@@ -5,7 +5,7 @@
     python -m llm.eval.run_eval --types rag,refusal          # skip the questions that need your churn service
 
 Two scores per question:
-  exact match   every required string in "expected" appears in the answer (digits are normalised, so Arabic-Indic digits work)
+  exact match   every required string in "expected" appears in the answer\n                (digits are normalised, so Arabic-Indic digits work)
   judge         the same LLM grades the answer from 1 to 5 against a short rubric (LLM-as-judge); scaled to 0..1
 
 Golden set format (one JSON object per line):
