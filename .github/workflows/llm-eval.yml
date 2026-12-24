@@ -94,10 +94,25 @@ jobs:
             -d '{"model":"Qwen/Qwen3-0.6B","messages":[{"role":"user","content":"Say hello briefly."}],"max_tokens":16,"temperature":0}'
           curl --fail --show-error http://localhost:8001/metrics | tee /tmp/llm-metrics.txt
           grep -q 'llm_requests_total' /tmp/llm-metrics.txt
-      - name: Run RAG and refusal golden-set evaluation against live vLLM
+      - name: Start MLflow tracking server
+        run: |
+          mkdir -p "$RUNNER_TEMP/mlflow"
+          docker run -d --name lab6-mlflow -p 5000:5000 \
+            -v "$RUNNER_TEMP/mlflow:/mlflow" ghcr.io/mlflow/mlflow:v3.17.0 \
+            mlflow server --host 0.0.0.0 --port 5000 \
+            --backend-store-uri sqlite:////mlflow/mlflow.db \
+            --artifacts-destination /mlflow/artifacts --serve-artifacts
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://localhost:5000/health; then exit 0; fi
+            sleep 2
+          done
+          docker logs lab6-mlflow
+          exit 1
+      - name: Run RAG and refusal golden-set evaluation against live vLLM with MLflow tracing
         env:
           LLM_BASE_URL: http://localhost:8001/v1
           LLM_MODEL: Qwen/Qwen3-0.6B
+          MLFLOW_TRACKING_URI: http://localhost:5000
         run: python -m llm.eval.run_eval --types rag,refusal --no-judge --threshold 0.7 --out reports/llm_live_eval.json | tee /tmp/live-eval.txt
       - name: Run concurrency 1 and 4 benchmark
         run: python -m llm.benchmark --base-url http://localhost:8001/v1 --model Qwen/Qwen3-0.6B --requests 4 --max-tokens 32 | tee /tmp/benchmark.txt
@@ -114,6 +129,7 @@ jobs:
             /tmp/live-eval.txt
             reports/llm_live_eval.json
             /tmp/gateway.log
+            "$RUNNER_TEMP/mlflow"
       - name: Print vLLM logs on failure
         if: failure()
         run: |
