@@ -18,7 +18,7 @@ def test_golden_set_has_at_least_twenty_questions_and_five_arabic():
     import json
     from pathlib import Path
 
-    golden = Path(__file__).with_name("golden.jsonl")
+    golden = Path(__file__).parents[1] / "eval" / "golden.jsonl"
     rows = [json.loads(line) for line in golden.read_text(encoding="utf-8").splitlines() if line.strip()]
     assert len(rows) >= 20
     assert sum(row.get("lang") == "ar" for row in rows) >= 5
@@ -29,7 +29,7 @@ def test_golden_set_contains_rag_and_prompt_injection_refusal_cases():
     import json
     from pathlib import Path
 
-    golden = Path(__file__).with_name("golden.jsonl")
+    golden = Path(__file__).parents[1] / "eval" / "golden.jsonl"
     rows = [json.loads(line) for line in golden.read_text(encoding="utf-8").splitlines() if line.strip()]
     kinds = {row.get("type") for row in rows}
     assert {"rag", "refusal"}.issubset(kinds)
