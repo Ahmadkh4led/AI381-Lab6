@@ -118,5 +118,5 @@ Configure Prometheus to scrape `host.minikube.internal:8001/metrics` using `moni
 ## Safety and submission evidence
 
 - Never commit `.env`, Azure credentials, access tokens, private keys, Terraform state, or real customer PII.
-- Capture local API responses, benchmark output, evaluation report, MLflow trace screenshots, guardrail test output, and monitoring panels.
+- Capture local API responses, laptop benchmark output, evaluation report, MLflow trace screenshots, guardrail test output, and monitoring panels. The GitHub-hosted benchmark artifact is supporting CI evidence only; it is not a laptop or Azure benchmark.
 - Keep changes on the feature branch. Do not merge until the implementation and submission scope have been reviewed.
