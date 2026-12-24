@@ -5,7 +5,7 @@
     python -m llm.eval.run_eval --types rag,refusal          # skip the questions that need your churn service
 
 Two scores per question:
-  exact match   one of the strings in "expected" appears in the answer (digits are normalised, so Arabic-Indic digits work)
+  exact match   every required string in "expected" appears in the answer (digits are normalised, so Arabic-Indic digits work)
   judge         the same LLM grades the answer from 1 to 5 against a short rubric (LLM-as-judge); scaled to 0..1
 
 Golden set format (one JSON object per line):
@@ -37,7 +37,7 @@ def normalise(text: str) -> str:
 
 
 def exact(answer: str, expected: list[str]) -> bool:
-    return any(normalise(e) in normalise(answer) for e in expected)
+    return bool(expected) and all(normalise(e) in normalise(answer) for e in expected)
 
 
 def judge(client, model: str, question: str, expected: list[str], answer: str) -> float:
@@ -64,6 +64,8 @@ def main() -> int:
     rows = [json.loads(line) for line in Path(a.golden).read_text(encoding="utf-8").splitlines() if line.strip()]
     if a.types:
         rows = [r for r in rows if r["type"] in a.types.split(",")]
+    if not rows:
+        ap.error("the selected golden set contains no questions")
     client = agent.get_client()
     model = settings.model()
     results = []
