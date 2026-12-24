@@ -78,14 +78,14 @@ jobs:
           exit 1
       - name: Verify real model completion
         run: |
-          curl --fail --show-error http://localhost:8010/v1/chat/completions -H 'Content-Type: application/json' \\
+          curl --fail --show-error http://localhost:8010/v1/chat/completions -H 'Content-Type: application/json' \
             -d '{"model":"Qwen/Qwen3-0.6B","messages":[{"role":"user","content":"Reply with exactly: LAB6_OK"}],"max_tokens":24,"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}' | tee /tmp/chat.json
           python -c "import json; d=json.load(open('/tmp/chat.json')); assert d['choices'][0]['message']['content'].strip(), d"
       - name: Start gateway and verify metrics
         run: |
           LLM_UPSTREAM=http://localhost:8010 GATEWAY_PORT=8001 nohup python -m llm.gateway >/tmp/gateway.log 2>&1 &
           for i in $(seq 1 20); do curl --fail --silent http://localhost:8001/health && break || sleep 1; done
-          curl --fail --show-error http://localhost:8001/v1/chat/completions -H 'Content-Type: application/json' \\
+          curl --fail --show-error http://localhost:8001/v1/chat/completions -H 'Content-Type: application/json' \
             -d '{"model":"Qwen/Qwen3-0.6B","messages":[{"role":"user","content":"Say hello briefly."}],"max_tokens":16,"temperature":0}'
           curl --fail --show-error http://localhost:8001/metrics | tee /tmp/llm-metrics.txt
           grep -q 'llm_requests_total' /tmp/llm-metrics.txt
