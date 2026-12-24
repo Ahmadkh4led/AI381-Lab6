@@ -28,3 +28,37 @@ def test_agent_calls_the_churn_tool(monkeypatch):
     out = agent.answer("Will a month-to-month fiber customer with 5 months tenure leave?", client=FakeClient())
     assert out["tool_calls"][0]["name"] == "predict_churn"
     assert "0.71" in out["answer"]
+
+
+def test_agent_does_not_execute_unknown_tool(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    called = []
+    monkeypatch.setattr(agent, "predict_churn", lambda **kwargs: called.append(kwargs))
+    tool = NS(id="call_unknown", function=NS(name="delete_customer", arguments="{}"))
+    message = NS(content=None, tool_calls=[tool])
+
+    class Client:
+        def __init__(self):
+            self.chat = NS(completions=NS(create=lambda **kwargs: NS(choices=[NS(message=message)])))
+
+    out = agent.answer("Will this customer leave?", client=Client())
+    assert called == []
+    assert "unsupported tool" in out["tool_calls"][0]["result"]["error"]
+
+
+def test_agent_handles_malformed_tool_arguments(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    called = []
+    monkeypatch.setattr(agent, "predict_churn", lambda **kwargs: called.append(kwargs))
+    tool = NS(id="call_bad", function=NS(name="predict_churn", arguments="{invalid"))
+    message = NS(content=None, tool_calls=[tool])
+
+    class Client:
+        def __init__(self):
+            self.chat = NS(completions=NS(create=lambda **kwargs: NS(choices=[NS(message=message)])))
+
+    out = agent.answer("Will this customer leave?", client=Client())
+    assert called == []
+    assert "could not answer" in out["tool_calls"][0]["result"]["error"]
