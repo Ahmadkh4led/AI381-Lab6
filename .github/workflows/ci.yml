@@ -37,7 +37,7 @@ jobs:
       - name: Train (the quality gate is inside)
         run: python -m src.train.train
       - name: Test
-        run: pytest -q tests
+        run: pytest -q
 
   build:
     name: build, scan and publish
