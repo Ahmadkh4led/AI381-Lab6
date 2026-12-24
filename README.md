@@ -43,7 +43,7 @@ Prometheus/Grafana: gateway request, token and latency metrics
 |---|---|---|
 | 1. LLM serving | vLLM CPU, Qwen3-0.6B; local TTFT and tokens/s at concurrency 1 and 4 | `llm/Dockerfile.vllm`, `llm/benchmark.py` |
 | 2. Image packaging | Build and publish vLLM image to GHCR; optional local run with 2 vCPU / 4 GiB limits | `.github/workflows/llm-image.yml` |
-| 2. Cloud deployment | Not performed (no Azure account) | `.github/workflows/llm-deploy.yml` is reference only |
+| 2. Cloud deployment | Not performed yet; manual Azure workflow prepared but not executed | `.github/workflows/llm-deploy.yml` |
 | 3. RAG agent | Bilingual retrieval and one `/predict` ML API tool | `llm/agent.py`, `llm/retrieval.py`, `llm/docs/` |
 | 4. Tracing | Retrieval, LLM and tool spans; token counts where supported | `llm/agent.py` |
 | 5. Evaluation | 24 bilingual RAG/refusal questions, exact match and LLM-as-judge | `llm/eval/` |
@@ -109,11 +109,12 @@ tokens/second in `COST.md`. No measurements are pre-filled.
 ## Part 2 — Image packaging and Azure deployment
 
 The `llm-image` GitHub Actions workflow builds the vLLM CPU image and pushes
-it to GHCR. It does not deploy to a cloud service. The separate
-`.github/workflows/llm-deploy.yml` is manual-only and requires an explicit
-`confirm_deploy=true` input plus Azure OIDC secrets. Do not enable deployment
-until pricing, region availability, quotas, and memory feasibility are checked. Optionally run the image
-locally with target-like resource limits:
+it to GHCR; this is image packaging, not cloud deployment. The separate
+`.github/workflows/llm-deploy.yml` is prepared for manual Azure deployment and
+requires an explicit `confirm_deploy=true` input plus Azure OIDC secrets. It has
+not been executed. Do not enable deployment until pricing, region availability,
+quotas, and memory feasibility are checked. Optionally run the image locally
+with target-like resource limits:
 
 ```bash
 docker run --rm --cpus 2 --memory 4g --shm-size 1g \
