@@ -33,3 +33,18 @@ def test_golden_set_contains_rag_and_prompt_injection_refusal_cases():
     rows = [json.loads(line) for line in golden.read_text(encoding="utf-8").splitlines() if line.strip()]
     kinds = {row.get("type") for row in rows}
     assert {"rag", "refusal"}.issubset(kinds)
+
+
+def test_golden_set_rows_have_valid_schema_and_nonempty_expected_facts():
+    import json
+    from pathlib import Path
+
+    golden = Path(__file__).parents[1] / "eval" / "golden.jsonl"
+    rows = [json.loads(line) for line in golden.read_text(encoding="utf-8").splitlines() if line.strip()]
+    for row in rows:
+        assert row.get("id")
+        assert row.get("lang") in {"ar", "en"}
+        assert row.get("type") in {"rag", "tool", "refusal"}
+        assert row.get("question", "").strip()
+        assert isinstance(row.get("expected"), list) and row["expected"]
+        assert all(isinstance(value, str) and value.strip() for value in row["expected"])
