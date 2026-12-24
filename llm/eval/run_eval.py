@@ -18,6 +18,7 @@ The exit code is 1 when the exact-match rate or the judge score is below --thres
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -67,6 +68,8 @@ def main() -> int:
         rows = [r for r in rows if r["type"] in a.types.split(",")]
     if not rows:
         ap.error("the selected golden set contains no questions")
+    if os.getenv("MLFLOW_TRACKING_URI"):
+        agent.setup_tracing(experiment="lab6-agent-evaluation")
     client = agent.get_client()
     model = settings.model()
     results = []
@@ -97,6 +100,8 @@ def main() -> int:
     try:
         import mlflow
 
+        if os.getenv("MLFLOW_TRACKING_URI"):
+            mlflow.set_tracking_uri(os.environ["MLFLOW_TRACKING_URI"])
         mlflow.set_experiment("lab6-eval")
         with mlflow.start_run(run_name="golden-set"):
             mlflow.log_metrics({"exact_match": exact_rate, **({"judge": judge_rate} if judge_rate is not None else {})})
