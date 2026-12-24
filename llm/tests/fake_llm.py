@@ -26,8 +26,8 @@ class FakeClient:
         if already_called:
             text = "The chance of leaving is " + messages[-1]["content"] + " [Source: model]"
         else:
-            context = messages[1]["content"].split("\\n\\nQuestion (", 1)[0]
-            source = re.search(r"\\[Source: ([\\w.]+\\.md)\\]", context).group(1)
+            context = messages[1]["content"].split("\n\nQuestion (", 1)[0]
+            source = re.search(r"\[Source: ([\w.]+\.md)\]", context).group(1)
             body = [
                 line for line in context.splitlines()
                 if line.strip() and not line.startswith(("#", "[", "Required response", "Use only"))
