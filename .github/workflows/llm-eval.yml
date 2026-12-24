@@ -104,4 +104,9 @@ jobs:
             /tmp/gateway.log
       - name: Print vLLM logs on failure
         if: failure()
-        run: docker logs lab6-vllm
+        run: |
+          if docker container inspect lab6-vllm >/dev/null 2>&1; then
+            docker logs lab6-vllm
+          else
+            echo 'The vLLM container was not created; inspect the earlier image-build step.'
+          fi
