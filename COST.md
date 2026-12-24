@@ -2,7 +2,7 @@
 
 ## Scope and evidence status
 
-This branch is being completed without an Azure account. Therefore, it has **no Azure deployment, public cloud endpoint, cloud benchmark, or verified Azure price**. Do not report Azure cost figures or claim that the cloud portion was completed.
+Azure deployment has **not been performed yet**. There is currently no verified Azure public endpoint, cloud benchmark, or Azure price in this repository. The manual deployment workflow is prepared but requires account setup, OIDC configuration, pricing/quota checks, and explicit approval before it can create resources. Do not report Azure cost figures or claim that the cloud portion was completed.
 
 All measured performance and cost fields below remain pending until collected from the actual local vLLM run. Do not replace pending values with estimates.
 
