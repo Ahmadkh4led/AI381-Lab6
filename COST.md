@@ -1,44 +1,66 @@
-# COST.md · AI381 churn API (starter example)
+# COST.md — AI381 Lab 6
 
-Approximate list prices in USD for West Europe, rounded for teaching. Re-check the Azure pricing
-calculator before you quote a number: prices and free grants change.
+All figures below are planning estimates, not invoices. Azure prices vary by
+region, subscription, date, free grant and actual active time. Re-check the
+Azure Pricing Calculator before submitting the report.
 
 ## Lab 3 and 4: Azure Container Apps (consumption plan, scale to zero)
 
-| Item | Usage in a teaching week | Cost |
-|---|---|---|
-| churn-api, 0.5 vCPU / 1 GiB, about 5 active hours per week | about 9,000 vCPU-seconds and 18,000 GiB-seconds | inside the monthly free grant (180,000 vCPU-s, 360,000 GiB-s, 2M requests) |
-| Log Analytics, 30-day retention | under 0.5 GB per month | about $1 |
-| Storage account for Terraform state | a few KB | under $0.10 |
-| **Total per month** | | **about $1** |
+| Item | Usage in a teaching week | Cost estimate |
+|---|---|---:|
+| Churn API, 0.5 vCPU / 1 GiB, about 5 active hours/week | About 9,000 vCPU-seconds and 18,000 GiB-seconds | Within the commonly published monthly free grant, if eligible |
+| Log Analytics, 30-day retention | Under 0.5 GB/month | About $1 |
+| Storage account for Terraform state | A few KB | Under $0.10 |
 
-## Lab 5: the same deployment on AKS (estimate only: students do not create AKS)
+## Lab 5: AKS comparison (estimate only)
 
 | Item | Choice | Approximate monthly cost |
-|---|---|---|
-| Control plane | AKS Free tier (no uptime SLA) | $0 |
-| Nodes | 2 × Standard_B2s (2 vCPU, 4 GiB), always on, 730 h | about $60–70 |
-| Managed disks | 2 × 32 GB Standard SSD (OS) | about $5 |
-| Load balancer + public IP | Standard | about $20 |
-| Monitoring | Managed Prometheus + Grafana, small | about $10–20 |
-| **Total per month** | | **about $95–115** |
+|---|---|---:|
+| Control plane | AKS Free tier | $0 |
+| Nodes | 2 × Standard_B2s, always on, 730 h | $60–70 |
+| Managed disks | 2 × 32 GB Standard SSD | About $5 |
+| Load balancer + public IP | Standard | About $20 |
+| Monitoring | Small managed Prometheus/Grafana footprint | $10–20 |
+| **Total** | | **About $95–115/month** |
 
-## What this tells us
+## Lab 6: vLLM CPU — Qwen3-0.6B
 
-- A small, spiky API costs about 100 times less on Container Apps with scale to zero than on an always-on AKS cluster.
-- AKS starts to pay off with many services, steady traffic, or needs that Container Apps cannot meet (custom operators, GPUs, service mesh).
-- The biggest saving on AKS would be the cluster autoscaler plus spot nodes for non-critical work.
+The required serving path in the current Lab 6 PDF is vLLM on CPU. Record
+measured values from `llm/benchmark.py`; do not fill measured cells with guesses.
 
-## Lab 6: the LLM (Qwen on Ollama; the cloud size is qwen2.5:3b on CPU)
+| Environment | Concurrency | TTFT median (s) | TTFT worst (s) | Aggregate tokens/s | Cost/hour (USD) | Cost/1M output tokens (USD) |
+|---|---:|---:|---:|---:|---:|---:|
+| Laptop / WSL, vLLM CPU | 1 | pending | pending | pending | electricity estimate | pending |
+| Laptop / WSL, vLLM CPU | 4 | pending | pending | pending | electricity estimate | pending |
+| Azure Container Apps, 2 vCPU / 4 GiB | 1 | pending | pending | pending | verify region pricing | pending |
+| Azure Container Apps, 2 vCPU / 4 GiB | 4 | pending | pending | pending | verify region pricing | pending |
 
-Fill this table from `python -m llm.benchmark` (laptop, your model on CPU or GPU) and the cloud-size run
-(the `llm-deploy` workflow summary on Azure, or the benchmark against port 8003 on your laptop).
+### Calculation
 
-| Where | Concurrency | Total tokens/s | Cost while running | $ per 1M tokens |
-|---|---|---|---|---|
-| Laptop (write your model, CPU or GPU) | 4 | measured | electricity only | about 0 |
-| Cloud size, 2 vCPU / 4 GiB (Container Apps, or your laptop) | 4 | measured | about $0.216 per hour | 0.216 / (tokens per second × 3600) × 1,000,000 |
-| Hosted API (for comparison) | n/a | n/a | per token | from the provider's price page |
+For an hourly running cost (C_h) and measured aggregate output throughput
+(T) tokens/second:
 
-Scale to zero means the cloud LLM costs nothing while idle, but the first request after idle waits
-for a cold start (minutes for a large image): that trade-off belongs in your reflection.
+[
+\text{Cost per 1M output tokens}
+= \frac{C_h}{T \times 3600} \times 1{,}000{,}000
+]
+
+Use output tokens/second from the benchmark and the actual hourly price for
+the selected Azure region and workload. Scale-to-zero reduces idle compute
+charges, but a cold start can increase first-request latency.
+
+### Deployment feasibility note
+
+The target specified in the lab brief is 2 vCPU / 4 GiB. The vLLM CPU image
+and model can be memory-intensive; local container startup is not proof that
+the same image fits the Azure target. Record whether the Azure revision starts,
+its actual resource configuration, cold-start behavior, and benchmark output.
+If it fails, preserve the workflow logs and explain the constraint rather than
+reporting a successful deployment.
+
+## Evidence to add before submission
+
+- Laptop benchmark output for concurrency 1 and 4.
+- Azure workflow run and public endpoint check, if deployment succeeds.
+- Cloud benchmark output and the price source/date/region used.
+- Final calculated cost per million output tokens.
