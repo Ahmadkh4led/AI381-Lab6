@@ -1,20 +1,33 @@
-# Lab 6 Part 2: build the required vLLM CPU image, publish it to GHCR,
-# deploy it to Azure Container Apps, and benchmark the OpenAI-compatible endpoint.
+# Manual-only Lab 6 Azure deployment. No resources are created by push events.
+# Required repository secrets (GitHub OIDC): AZURE_CLIENT_ID, AZURE_TENANT_ID,
+# AZURE_SUBSCRIPTION_ID. Configure a federated credential for:
+#   issuer: https://token.actions.githubusercontent.com
+#   subject: repo:Ahmadkh4led/AI381-Lab6:ref:refs/heads/main
+#   audience: api://AzureADTokenExchange
 #
-# Required GitHub repository secrets (Azure federated OIDC):
-#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
-# The GHCR package must be public so Container Apps can pull it without a
-# long-lived registry password. Review Azure region availability and cost first.
+# Before setting confirm_deploy=true, verify current Azure Container Apps pricing,
+# subscription quotas, region availability, and that the model fits 2 vCPU / 4 GiB.
+# The GHCR package must be public for anonymous image pulls.
 name: llm-deploy
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "llm/Dockerfile.vllm"
-      - ".github/workflows/llm-deploy.yml"
-      - "llm/benchmark.py"
+    inputs:
+      confirm_deploy:
+        description: "I reviewed Azure pricing and authorize creating/updating Azure resources"
+        required: true
+        type: boolean
+        default: false
+      location:
+        description: "Azure region verified for this subscription"
+        required: true
+        type: string
+        default: "westeurope"
+      cost_per_hour:
+        description: "Verified hourly price in USD for the configured Container App (leave blank if unknown)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -25,15 +38,35 @@ env:
   RESOURCE_GROUP: ai381-lab6-rg
   ENVIRONMENT: ai381-lab6-env
   APP_NAME: ai381-llm
-  LOCATION: westeurope
-  COST_PER_HOUR: "0.216"
   MODEL_NAME: Qwen/Qwen3-0.6B
 
 jobs:
   deploy:
+    if: ${{ inputs.confirm_deploy }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate deployment inputs and Azure secrets
+        env:
+          LOCATION: ${{ inputs.location }}
+          COST_PER_HOUR: ${{ inputs.cost_per_hour }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$LOCATION"
+          test -n "$AZURE_CLIENT_ID"
+          test -n "$AZURE_TENANT_ID"
+          test -n "$AZURE_SUBSCRIPTION_ID"
+          if [ -n "$COST_PER_HOUR" ]; then
+            python - "$COST_PER_HOUR" <<'PY'
+          import math, sys
+          value = float(sys.argv[1])
+          if not math.isfinite(value) or value <= 0:
+              raise SystemExit("cost_per_hour must be a positive finite number")
+          PY
+          fi
       - name: Free disk space for the model image
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -44,6 +77,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker build --platform linux/amd64 -f llm/Dockerfile.vllm -t "$IMAGE" llm
           docker push "$IMAGE"
@@ -54,7 +88,11 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Create or update Azure Container App
+        env:
+          LOCATION: ${{ inputs.location }}
+          COST_PER_HOUR: ${{ inputs.cost_per_hour }}
         run: |
+          set -euo pipefail
           az config set extension.use_dynamic_install=yes_without_prompt
           az provider register --namespace Microsoft.App --wait
           az group create --name "$RESOURCE_GROUP" --location "$LOCATION" --output none
@@ -84,12 +122,21 @@ jobs:
           echo "LLM_ENDPOINT=https://$FQDN" >> "$GITHUB_ENV"
       - name: Wait for vLLM and check the model endpoint
         run: |
+          set -euo pipefail
           curl --fail --show-error --retry 40 --retry-delay 15 --retry-all-errors "$LLM_BASE_URL/models"
-      - name: Benchmark cloud endpoint
+      - name: Benchmark cloud endpoint and report verified cost only
+        env:
+          COST_PER_HOUR: ${{ inputs.cost_per_hour }}
         run: |
+          set -euo pipefail
           {
             echo "### Azure Container Apps benchmark (2 vCPU / 4 GiB)"
-            python3 -m llm.benchmark --base-url "$LLM_BASE_URL" --model "$MODEL_NAME" --requests 4 --max-tokens 64 --cost-per-hour "$COST_PER_HOUR"
+            if [ -n "$COST_PER_HOUR" ]; then
+              python -m llm.benchmark --base-url "$LLM_BASE_URL" --model "$MODEL_NAME" --requests 4 --max-tokens 64 --cost-per-hour "$COST_PER_HOUR"
+            else
+              python -m llm.benchmark --base-url "$LLM_BASE_URL" --model "$MODEL_NAME" --requests 4 --max-tokens 64
+              echo "Cost per million tokens: not calculated (no verified hourly price supplied)."
+            fi
             echo
             echo "Endpoint: $LLM_ENDPOINT"
             echo
