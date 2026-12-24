@@ -13,7 +13,7 @@ ENV HF_HOME=/opt/hf \
     VLLM_CPU_KVCACHE_SPACE=1
 
 # Download while the Hugging Face Hub is online; only force offline mode at runtime.
-RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen3-0.6B')"
+RUN HF_HUB_OFFLINE=0 python3 -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen3-0.6B')"
 
 ENV HF_HUB_OFFLINE=1
 
