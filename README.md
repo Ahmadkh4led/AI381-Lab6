@@ -181,9 +181,14 @@ and a transparent calculation.
 
 The live GitHub Actions job starts an ephemeral MLflow tracking server and
 runs the live RAG/refusal evaluation with `MLFLOW_TRACKING_URI` configured.
-Its downloadable artifact includes the evaluation report and MLflow backend
-files as CI evidence. This verifies CI tracing, but is not a substitute for
-screenshots from a persistent personal MLflow/Grafana deployment.
+Its downloadable artifact includes the evaluation report, benchmark output,
+gateway metrics, and MLflow backend files as CI evidence. The workflow also
+calls `predict_churn` against a small HTTP mock that validates the Lab 5
+request/response contract and creates a real MLflow TOOL span. This verifies
+the agent-to-tool integration and trace instrumentation, but it is **not**
+proof of connectivity to your actual Lab 5 deployment. A real Lab 5
+`/predict` smoke test and screenshots from a persistent personal
+MLflow/Grafana deployment are still required for final submission evidence.
 
 ## Validation status
 
