@@ -1,0 +1,87 @@
+name: llm-live-smoke
+
+# This job runs the real vLLM CPU server on a GitHub-hosted runner.
+# It does not depend on a local VS Code/WSL session or any Azure credentials.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "llm/**"
+      - ".github/workflows/llm-live-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Build the actual vLLM CPU image
+        run: docker build --platform linux/amd64 -f llm/Dockerfile.vllm -t ai381-llm-vllm:ci llm
+
+      - name: Start vLLM CPU server
+        run: |
+          docker run -d --name lab6-vllm --shm-size 1g -p 8010:8000 \
+            -e VLLM_CPU_KVCACHE_SPACE=1 ai381-llm-vllm:ci
+          for i in $(seq 1 90); do
+            if curl --fail --silent http://localhost:8010/v1/models >/tmp/models.json; then
+              cat /tmp/models.json
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' lab6-vllm 2>/dev/null)" != "true" ]; then
+              docker logs lab6-vllm
+              exit 1
+            fi
+            sleep 10
+          done
+          docker logs lab6-vllm
+          echo "vLLM did not become ready within 15 minutes"
+          exit 1
+
+      - name: Verify a real chat completion
+        run: |
+          curl --fail --show-error http://localhost:8010/v1/chat/completions \
+            -H 'Content-Type: application/json' \
+            -d '{"model":"Qwen/Qwen3-0.6B","messages":[{"role":"user","content":"Reply with exactly: LAB6_OK"}],"max_tokens":24,"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}' \
+            | tee /tmp/chat.json
+          python -c "import json; d=json.load(open('/tmp/chat.json')); assert d['choices'][0]['message']['content'].strip(), d"
+
+      - name: Start gateway and verify Prometheus metrics
+        run: |
+          LLM_UPSTREAM=http://localhost:8010 GATEWAY_PORT=8001 nohup python -m llm.gateway >/tmp/gateway.log 2>&1 &
+          for i in $(seq 1 20); do curl --fail --silent http://localhost:8001/health && break || sleep 1; done
+          curl --fail --show-error http://localhost:8001/v1/chat/completions \
+            -H 'Content-Type: application/json' \
+            -d '{"model":"Qwen/Qwen3-0.6B","messages":[{"role":"user","content":"Say hello briefly."}],"max_tokens":16,"temperature":0}'
+          curl --fail --show-error http://localhost:8001/metrics | tee /tmp/llm-metrics.txt
+          grep -q 'llm_requests_total' /tmp/llm-metrics.txt
+
+      - name: Run benchmark at concurrency 1 and 4
+        run: |
+          python -m llm.benchmark --base-url http://localhost:8001/v1 \
+            --model Qwen/Qwen3-0.6B --requests 1 --max-tokens 16 | tee /tmp/benchmark.txt
+
+      - name: Upload live smoke and benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab6-live-vllm-evidence
+          path: |
+            /tmp/models.json
+            /tmp/chat.json
+            /tmp/llm-metrics.txt
+            /tmp/benchmark.txt
+            /tmp/gateway.log
+
+      - name: Show vLLM logs if any step failed
+        if: failure()
+        run: docker logs lab6-vllm
