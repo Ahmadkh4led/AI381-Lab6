@@ -34,6 +34,23 @@ C_h = \text{average power (kW)} \times \text{tariff (currency/kWh)}
 
 No power draw or tariff has been measured for this run, so laptop cost remains unreported.
 
+## GitHub-hosted CI benchmark evidence (not laptop or cloud)
+
+A successful CI run on 24 December 2026 produced the following vLLM CPU
+benchmark on a GitHub-hosted runner (Qwen3-0.6B, 4 requests per concurrency,
+32 max output tokens). This is a reproducible CI-host measurement only; it
+must not be presented as the student's laptop result or as an Azure benchmark.
+
+| Environment | Concurrency | TTFT median (s) | TTFT worst (s) | Aggregate output tokens/s | Cost/1M output tokens |
+|---|---:|---:|---:|---:|---:|
+| GitHub-hosted runner, vLLM CPU | 1 | 0.12 | 0.12 | 10.4 | not measured |
+| GitHub-hosted runner, vLLM CPU | 4 | 4.79 | 9.42 | 10.3 | not measured |
+
+The run did not measure an hourly price or power draw, so cost per million
+tokens is intentionally not calculated. The live workflow uploads the raw
+benchmark output as `lab6-live-vllm-evidence`. Re-run after code changes and
+replace this table only with the latest artifact values.
+
 ## Other lab infrastructure
 
 Costs for the existing Lab 3/5 infrastructure are outside the Lab 6 local-only measurement. Do not treat historical estimates for Azure, AKS, storage, logging, or monitoring as actual spend. If those resources were provisioned, use the provider's billing data for the relevant dates and region.
