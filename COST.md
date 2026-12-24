@@ -1,66 +1,51 @@
 # COST.md — AI381 Lab 6
 
-All figures below are planning estimates, not invoices. Azure prices vary by
-region, subscription, date, free grant and actual active time. Re-check the
-Azure Pricing Calculator before submitting the report.
+## Scope and evidence status
 
-## Lab 3 and 4: Azure Container Apps (consumption plan, scale to zero)
+This branch is being completed without an Azure account. Therefore, it has **no Azure deployment, public cloud endpoint, cloud benchmark, or verified Azure price**. Do not report Azure cost figures or claim that the cloud portion was completed.
 
-| Item | Usage in a teaching week | Cost estimate |
-|---|---|---:|
-| Churn API, 0.5 vCPU / 1 GiB, about 5 active hours/week | About 9,000 vCPU-seconds and 18,000 GiB-seconds | Within the commonly published monthly free grant, if eligible |
-| Log Analytics, 30-day retention | Under 0.5 GB/month | About $1 |
-| Storage account for Terraform state | A few KB | Under $0.10 |
+All measured performance and cost fields below remain pending until collected from the actual local vLLM run. Do not replace pending values with estimates.
 
-## Lab 5: AKS comparison (estimate only)
+## Lab 6 — vLLM CPU / Qwen3-0.6B
 
-| Item | Choice | Approximate monthly cost |
-|---|---|---:|
-| Control plane | AKS Free tier | $0 |
-| Nodes | 2 × Standard_B2s, always on, 730 h | $60–70 |
-| Managed disks | 2 × 32 GB Standard SSD | About $5 |
-| Load balancer + public IP | Standard | About $20 |
-| Monitoring | Small managed Prometheus/Grafana footprint | $10–20 |
-| **Total** | | **About $95–115/month** |
-
-## Lab 6: vLLM CPU — Qwen3-0.6B
-
-The required serving path in the current Lab 6 PDF is vLLM on CPU. Record
-measured values from `llm/benchmark.py`; do not fill measured cells with guesses.
-
-| Environment | Concurrency | TTFT median (s) | TTFT worst (s) | Aggregate tokens/s | Cost/hour (USD) | Cost/1M output tokens (USD) |
+| Environment | Concurrency | TTFT median (s) | TTFT worst (s) | Aggregate output tokens/s | Cost/hour | Cost/1M output tokens |
 |---|---:|---:|---:|---:|---:|---:|
-| Laptop / WSL, vLLM CPU | 1 | pending | pending | pending | electricity estimate | pending |
-| Laptop / WSL, vLLM CPU | 4 | pending | pending | pending | electricity estimate | pending |
-| Azure Container Apps, 2 vCPU / 4 GiB | 1 | pending | pending | pending | verify region pricing | pending |
-| Azure Container Apps, 2 vCPU / 4 GiB | 4 | pending | pending | pending | verify region pricing | pending |
+| Laptop / WSL, vLLM CPU | 1 | pending | pending | pending | not measured | pending |
+| Laptop / WSL, vLLM CPU | 4 | pending | pending | pending | not measured | pending |
+| Local container limited to 2 vCPU / 4 GiB | 1 | pending | pending | pending | not measured | pending |
+| Local container limited to 2 vCPU / 4 GiB | 4 | pending | pending | pending | not measured | pending |
+
+The resource-limited local container is a local experiment only. It is **not** equivalent to Azure Container Apps and does not establish cloud startup feasibility, cold-start latency, or cloud pricing.
 
 ### Calculation
 
-For an hourly running cost (C_h) and measured aggregate output throughput
-(T) tokens/second:
+If a real hourly operating cost (C_h) is known and measured aggregate throughput is (T) output tokens/second:
 
-[
+\[
 \text{Cost per 1M output tokens}
 = \frac{C_h}{T \times 3600} \times 1{,}000{,}000
-]
+\]
 
-Use output tokens/second from the benchmark and the actual hourly price for
-the selected Azure region and workload. Scale-to-zero reduces idle compute
-charges, but a cold start can increase first-request latency.
+For a laptop, a defensible electricity estimate would require measured average power draw in kW and the applicable electricity tariff:
 
-### Deployment feasibility note
+\[
+C_h = \text{average power (kW)} \times \text{tariff (currency/kWh)}
+\]
 
-The target specified in the lab brief is 2 vCPU / 4 GiB. The vLLM CPU image
-and model can be memory-intensive; local container startup is not proof that
-the same image fits the Azure target. Record whether the Azure revision starts,
-its actual resource configuration, cold-start behavior, and benchmark output.
-If it fails, preserve the workflow logs and explain the constraint rather than
-reporting a successful deployment.
+No power draw or tariff has been measured for this run, so laptop cost remains unreported.
+
+## Other lab infrastructure
+
+Costs for the existing Lab 3/5 infrastructure are outside the Lab 6 local-only measurement. Do not treat historical estimates for Azure, AKS, storage, logging, or monitoring as actual spend. If those resources were provisioned, use the provider's billing data for the relevant dates and region.
 
 ## Evidence to add before submission
 
-- Laptop benchmark output for concurrency 1 and 4.
-- Azure workflow run and public endpoint check, if deployment succeeds.
-- Cloud benchmark output and the price source/date/region used.
-- Final calculated cost per million output tokens.
+- Actual laptop benchmark output at concurrency 1 and 4.
+- Actual local constrained-container benchmark output, if it runs successfully.
+- The hardware/resource limits and software/model versions used for each run.
+- A measured power draw and tariff only if reporting local electricity cost.
+- If Azure is later enabled: deployment run, public endpoint check, cloud benchmark, region, price source/date, and actual hourly price.
+
+## Submission limitation
+
+The official Lab 6 brief asks for Azure Container Apps deployment, a public endpoint, and a cloud benchmark. Those deliverables are not completed in this local-only branch. Ask the instructor whether the substitute is acceptable.
