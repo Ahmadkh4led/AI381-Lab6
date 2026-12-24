@@ -1,5 +1,5 @@
-# Local-only Part 2 alternative: build the vLLM CPU image and publish it to GHCR.
-# No Azure account or cloud deployment is performed by this workflow.
+# Part 2 image packaging prerequisite: build the vLLM CPU image and publish it to GHCR.
+# This workflow does not create or deploy an Azure Container App.
 name: llm-image
 
 on:
