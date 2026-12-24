@@ -1,8 +1,9 @@
 # Manual-only Lab 6 Azure deployment. No resources are created by push events.
 # Required repository secrets (GitHub OIDC): AZURE_CLIENT_ID, AZURE_TENANT_ID,
-# AZURE_SUBSCRIPTION_ID. Configure a federated credential for:
+# AZURE_SUBSCRIPTION_ID. Configure federated credentials for the branch from which workflow_dispatch is run:
 #   issuer: https://token.actions.githubusercontent.com
-#   subject: repo:Ahmadkh4led/AI381-Lab6:ref:refs/heads/main
+#   subject (feature branch): repo:Ahmadkh4led/AI381-Lab6:ref:refs/heads/feature/lab6-official-vllm
+#   subject (after merge, main): repo:Ahmadkh4led/AI381-Lab6:ref:refs/heads/main
 #   audience: api://AzureADTokenExchange
 #
 # Before setting confirm_deploy=true, verify current Azure Container Apps pricing,
