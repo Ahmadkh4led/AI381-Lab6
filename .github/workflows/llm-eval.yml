@@ -96,9 +96,9 @@ jobs:
           grep -q 'llm_requests_total' /tmp/llm-metrics.txt
       - name: Start MLflow tracking server
         run: |
-          mkdir -p "$RUNNER_TEMP/mlflow"
+          mkdir -p /tmp/lab6-mlflow
           docker run -d --name lab6-mlflow -p 5000:5000 \
-            -v "$RUNNER_TEMP/mlflow:/mlflow" ghcr.io/mlflow/mlflow:v3.17.0 \
+            -v /tmp/lab6-mlflow:/mlflow ghcr.io/mlflow/mlflow:v3.17.0 \
             mlflow server --host 0.0.0.0 --port 5000 \
             --backend-store-uri sqlite:////mlflow/mlflow.db \
             --artifacts-destination /mlflow/artifacts --serve-artifacts
@@ -129,7 +129,7 @@ jobs:
             /tmp/live-eval.txt
             reports/llm_live_eval.json
             /tmp/gateway.log
-            "$RUNNER_TEMP/mlflow"
+            /tmp/lab6-mlflow
       - name: Print vLLM logs on failure
         if: failure()
         run: |
