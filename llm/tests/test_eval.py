@@ -12,3 +12,24 @@ def test_exact_match_normalises_arabic_indic_digits():
 
 def test_exact_match_rejects_empty_expected_values():
     assert not exact("some answer", [])
+
+
+def test_golden_set_has_at_least_twenty_questions_and_five_arabic():
+    import json
+    from pathlib import Path
+
+    golden = Path(__file__).with_name("golden.jsonl")
+    rows = [json.loads(line) for line in golden.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert len(rows) >= 20
+    assert sum(row.get("lang") == "ar" for row in rows) >= 5
+    assert len({row.get("id") for row in rows}) == len(rows)
+
+
+def test_golden_set_contains_rag_and_prompt_injection_refusal_cases():
+    import json
+    from pathlib import Path
+
+    golden = Path(__file__).with_name("golden.jsonl")
+    rows = [json.loads(line) for line in golden.read_text(encoding="utf-8").splitlines() if line.strip()]
+    kinds = {row.get("type") for row in rows}
+    assert {"rag", "refusal"}.issubset(kinds)
