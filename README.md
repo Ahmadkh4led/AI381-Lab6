@@ -12,12 +12,14 @@ large language model (LLM), a bilingual retrieval-augmented generation (RAG)
 agent, MLflow tracing, automated evaluation, guardrails, and monitoring.
 
 The local serving path uses **vLLM on CPU** with **Qwen3-0.6B** and its
-OpenAI-compatible API. This working branch is proceeding without Azure.
+OpenAI-compatible API. Azure deployment is prepared as a manual, confirmation-gated
+workflow; no Azure resources are created automatically.
 
-> **Submission limitation:** The official Lab 6 brief asks for Azure Container
-> Apps deployment, a public endpoint, and a cloud benchmark. The local-only
-> implementation here does not satisfy those cloud-specific requirements.
-> Confirm with the instructor whether this substitute is accepted.
+> **Deployment safety:** `.github/workflows/llm-deploy.yml` runs only when manually
+> dispatched and `confirm_deploy` is explicitly checked. Before enabling it, configure
+> Azure OIDC secrets, a federated credential, verify region/quotas/pricing, and confirm
+> the model fits 2 vCPU / 4 GiB. No Azure deployment or cloud benchmark is claimed until
+> the workflow completes successfully and the public endpoint is verified.
 
 ## Architecture
 
@@ -104,10 +106,13 @@ python -m llm.benchmark --base-url http://localhost:8001/v1 \
 This measures concurrency 1 and 4. Record actual TTFT and aggregate output
 tokens/second in `COST.md`. No measurements are pre-filled.
 
-## Part 2 — Local-only image packaging substitute
+## Part 2 — Image packaging and Azure deployment
 
 The `llm-image` GitHub Actions workflow builds the vLLM CPU image and pushes
-it to GHCR. It does not deploy to a cloud service. Optionally run the image
+it to GHCR. It does not deploy to a cloud service. The separate
+`.github/workflows/llm-deploy.yml` is manual-only and requires an explicit
+`confirm_deploy=true` input plus Azure OIDC secrets. Do not enable deployment
+until pricing, region availability, quotas, and memory feasibility are checked. Optionally run the image
 locally with target-like resource limits:
 
 ```bash
