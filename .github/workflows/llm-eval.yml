@@ -113,7 +113,7 @@ jobs:
           LLM_BASE_URL: http://localhost:8001/v1
           LLM_MODEL: Qwen/Qwen3-0.6B
           MLFLOW_TRACKING_URI: http://localhost:5000
-        run: python -m llm.eval.run_eval --types rag,refusal --no-judge --threshold 0.7 --out reports/llm_live_eval.json | tee /tmp/live-eval.txt
+        run: python -m llm.eval.run_eval --types rag,refusal --threshold 0.7 --out reports/llm_live_eval.json | tee /tmp/live-eval.txt
       - name: Exercise Lab 5 predict_churn tool span with API-contract mock
         env:
           MLFLOW_TRACKING_URI: http://localhost:5000
