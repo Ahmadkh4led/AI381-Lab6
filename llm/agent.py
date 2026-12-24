@@ -144,7 +144,11 @@ def answer(question: str, client=None, model: str | None = None) -> dict:
                 answer_text = strip_thinking(retry.choices[0].message.content)
             sources = [h.source for h in hits]
             if not answer_text:
-                answer_text = "لا أعرف الإجابة من المستندات المتاحة." if language == "Arabic" else "I do not know from the available documents."
+                answer_text = (
+                    "لا أعرف الإجابة من المستندات المتاحة."
+                    if language == "Arabic"
+                    else "I do not know from the available documents."
+                )
             return {"answer": answer_text, "sources": sources, "tool_calls": tool_calls}
         calls = [
             {"id": c.id, "type": "function", "function": {"name": c.function.name, "arguments": c.function.arguments}}
