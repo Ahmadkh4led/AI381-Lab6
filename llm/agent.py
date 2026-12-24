@@ -49,7 +49,7 @@ SYSTEM = (
 )
 
 def question_language(question: str) -> str:
-    return "Arabic" if re.search(r"[\\u0600-\\u06FF]", question or "") else "English"
+    return "Arabic" if re.search(r"[\u0600-\u06FF]", question or "") else "English"
 
 TOOLS = [
     {
