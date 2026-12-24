@@ -8,7 +8,7 @@ The flow, which is also the shape of your MLflow trace:
 
 Settings come from environment variables, so the same code runs on your laptop and in CI:
   LLM_BASE_URL   default http://localhost:8001/v1   (the gateway on your laptop, or your cloud address + /v1)
-  LLM_MODEL      default: the model python -m llm.choose_model wrote to llm/.env (qwen2.5:3b without it)
+  LLM_MODEL      default: Qwen/Qwen3-0.6B (the model served by the Lab 6 vLLM image)
   CHURN_API_URL  default http://localhost:8080      (your Lab 5 service, from kubectl port-forward)
 """
 
@@ -121,10 +121,15 @@ def answer(question: str, client=None, model: str | None = None) -> dict:
         ]
         messages.append({"role": "assistant", "content": msg.content or "", "tool_calls": calls})
         for call in msg.tool_calls:
-            args = json.loads(call.function.arguments or "{}")
+            args = {}
             try:
+                if call.function.name != "predict_churn":
+                    raise ValueError(f"unsupported tool: {call.function.name}")
+                args = json.loads(call.function.arguments or "{}")
+                if not isinstance(args, dict):
+                    raise ValueError("tool arguments must be a JSON object")
                 result = predict_churn(**args)
-            except (OSError, TypeError, ValueError) as e:  # service down, wrong arguments: tell the model, do not crash
+            except (OSError, TypeError, ValueError) as e:  # bad tool call or service unavailable: report it to the model
                 result = {"error": f"the churn service could not answer: {e}"}
             tool_calls.append({"name": call.function.name, "arguments": args, "result": result})
             messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
