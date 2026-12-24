@@ -143,9 +143,13 @@ before treating scores as evidence. Start vLLM and the gateway, then run:
 python -m llm.eval.run_eval --golden llm/eval/golden.jsonl --threshold 0.7
 ```
 
-GitHub Actions always runs unit tests. Live evaluation runs only if a reachable
-`LLM_BASE_URL` secret is configured; a laptop localhost URL is not reachable
-from GitHub-hosted runners.
+GitHub Actions always runs unit tests. The separate `live-vLLM` job builds and
+starts the real vLLM CPU container on a GitHub-hosted runner, exercises a chat
+completion and the gateway, runs the RAG/refusal golden set, and saves an
+evaluation report and MLflow evidence as a workflow artifact. The optional
+`LLM_BASE_URL` secret in the `eval` job is only for testing an externally
+reachable endpoint; a laptop localhost URL is not reachable from GitHub-hosted
+runners.
 
 ## Part 6 — Guardrails
 
