@@ -1,56 +1,63 @@
 # AI381 Lab 6 — Start Here
 
-This is a fresh Lab 6 workspace created from the supplied `AI381_Lab6_Starter.zip`. It is separate from the Lab 5 repository.
+This repository contains the Lab 5 churn-prediction stack and the Lab 6 LLM/agent work.
 
 ## Open in VS Code (WSL)
 
-1. Extract this folder inside your WSL home directory, for example `~/AI381-Lab6`.
-2. Open Ubuntu/WSL terminal and run:
-
 ```bash
-cd ~/AI381-Lab6
+cd ~/AI381-Lab6/AI381-Lab6
 code .
 ```
 
-## First setup
+## Python environment
 
 ```bash
-git init -b main
-git add .
-git commit -m "Initial AI381 Lab 6 starter"
-git switch -c lab6
-
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt -r requirements-llm.txt
 python -m pytest llm/tests -q
 ```
 
-The starter's expected baseline is 17 passing tests (as described in the supplied Lab 6 instructions).
+## Official Lab 6 implementation path
 
-## Important: verify the official Lab 6 version before implementation
+Use the current Lab 6 PDF on e-learning as the source of truth. This branch aligns
+the project with its requirements:
 
-The supplied starter and the two uploaded instruction files are not fully aligned:
+1. Serve Qwen3-0.6B with vLLM on CPU and expose its OpenAI-compatible API.
+2. Measure TTFT and generated tokens/second at concurrency 1 and 4.
+3. Build the vLLM image and deploy to Azure Container Apps using GitHub Actions OIDC.
+4. Build the bilingual RAG agent and connect its `predict_churn` tool to Lab 5 `/predict`.
+5. Record retrieval, LLM and tool traces in MLflow.
+6. Evaluate at least 20 golden questions, including at least 5 Arabic questions.
+7. Apply input-length, PII and prompt-injection guardrails; add monitoring and update `COST.md`.
 
-- The starter README and TXT instructions describe Ollama as the default serving path and include a vLLM Dockerfile as optional.
-- The newer PDF describes vLLM CPU with an approximately 0.6B model, Azure Container Apps deployment as required, and no GPU.
+The legacy Ollama Docker files remain for reference only. They are not the primary
+serving or deployment path for this PDF.
 
-Do not assume the Ollama workflow satisfies the newer PDF. Before Part 1/2, confirm which version Dr. Al-Omari expects on the current e-learning page. The starter has been preserved as supplied; no model-serving files or cloud workflow have been silently rewritten.
+## Azure setup
 
-## Before pushing to GitHub
+Before running the deployment workflow:
 
-Create a new repository named `AI381-Lab6` under your GitHub account (empty repository; do not add a README, license, or .gitignore on GitHub). Then connect this local folder:
+- Create/configure an Azure for Students subscription and choose a permitted region.
+- Configure a federated identity credential for GitHub Actions OIDC.
+- Add repository secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
+  and `AZURE_SUBSCRIPTION_ID`.
+- Ensure the GHCR image package is public so Azure Container Apps can pull it.
+- Review the budget alert and current regional pricing.
 
-```bash
-git remote add origin https://github.com/<YOUR-GITHUB-USERNAME>/AI381-Lab6.git
-git push -u origin main
-git push -u origin lab6
-```
+The target in the lab brief is 2 vCPU / 4 GiB with scale-to-zero. CPU inference
+may be memory-sensitive at this size. A local success does not guarantee that
+the Azure revision will start; capture the actual workflow and endpoint evidence.
 
-Replace `<YOUR-GITHUB-USERNAME>` with your actual GitHub username.
+## Golden evaluation set
+
+`llm/eval/golden.jsonl` contains 24 bilingual RAG/refusal questions, including
+Arabic questions. Review every expected answer against the source documents
+before using the scores in the report. Tool questions should be exercised in a
+separate local run with the Lab 5 API available.
 
 ## Safety
 
-- Do not commit `.env`, Azure credentials, tokens, Terraform state, or other secrets.
-- `.gitignore` already excludes `llm/.env`, virtual environments, MLflow artifacts, and Terraform state.
-- Keep working on `lab6`; merge finished work into `main` only when ready.
+- Never commit `.env`, Azure credentials, access tokens, private keys, or Terraform state.
+- Do not put real customer PII in the golden set, prompts, logs, or screenshots.
+- Keep changes on the feature branch and merge only after review and successful checks.
