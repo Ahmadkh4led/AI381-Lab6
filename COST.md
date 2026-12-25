@@ -36,15 +36,18 @@ No power draw or tariff has been measured for this run, so laptop cost remains u
 
 ## GitHub-hosted CI benchmark evidence (not laptop or cloud)
 
-A successful CI run on 24 December 2026 produced the following vLLM CPU
-benchmark on a GitHub-hosted runner (Qwen3-0.6B, 4 requests per concurrency,
-32 max output tokens). This is a reproducible CI-host measurement only; it
-must not be presented as the student's laptop result or as an Azure benchmark.
+A successful CI run on 25 December 2026 (run `51820998156`) produced the
+following vLLM CPU benchmark on a GitHub-hosted runner (Qwen3-0.6B, 4 requests
+per concurrency, 32 max output tokens). This is a reproducible CI-host
+measurement only; it must not be presented as the student's laptop result or
+as an Azure benchmark. The latest workflow revision additionally constrains
+the vLLM container to 2 vCPU / 4 GiB before treating that run as a cloud-size
+feasibility check; its result must be confirmed by the new run.
 
 | Environment | Concurrency | TTFT median (s) | TTFT worst (s) | Aggregate output tokens/s | Cost/1M output tokens |
 |---|---:|---:|---:|---:|---:|
-| GitHub-hosted runner, vLLM CPU | 1 | 0.12 | 0.12 | 10.4 | not measured |
-| GitHub-hosted runner, vLLM CPU | 4 | 4.79 | 9.42 | 10.3 | not measured |
+| GitHub-hosted runner, vLLM CPU | 1 | 0.15 | 0.18 | 14.4 | not measured |
+| GitHub-hosted runner, vLLM CPU | 4 | 3.55 | 6.95 | 14.2 | not measured |
 
 The run did not measure an hourly price or power draw, so cost per million
 tokens is intentionally not calculated. The live workflow uploads the raw
