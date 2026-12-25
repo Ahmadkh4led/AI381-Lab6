@@ -72,7 +72,7 @@ jobs:
         run: docker build --platform linux/amd64 -f llm/Dockerfile.vllm -t ai381-llm-vllm:ci llm
       - name: Start vLLM and wait for readiness
         run: |
-          docker run -d --name lab6-vllm --cpus 2 --memory 4g --shm-size 1g -p 8010:8000 -e VLLM_CPU_KVCACHE_SPACE=1 ai381-llm-vllm:ci
+          docker run -d --name lab6-vllm --cpus 2 --memory 4g --shm-size 1g -p 8010:8000 -e VLLM_CPU_KVCACHE_SPACE=0.25 ai381-llm-vllm:ci
           for i in $(seq 1 90); do
             if curl --fail --silent http://localhost:8010/v1/models >/tmp/models.json; then cat /tmp/models.json; exit 0; fi
             if [ "$(docker inspect -f '{{.State.Running}}' lab6-vllm 2>/dev/null)" != "true" ]; then docker logs lab6-vllm; exit 1; fi
