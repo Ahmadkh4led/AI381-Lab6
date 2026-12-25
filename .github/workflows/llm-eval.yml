@@ -113,7 +113,9 @@ jobs:
           LLM_BASE_URL: http://localhost:8001/v1
           LLM_MODEL: Qwen/Qwen3-0.6B
           MLFLOW_TRACKING_URI: http://localhost:5000
-        run: python -m llm.eval.run_eval --types rag,refusal --threshold 0.7 --out reports/llm_live_eval.json | tee /tmp/live-eval.txt
+        run: |
+          set -o pipefail
+          python -m llm.eval.run_eval --types rag,refusal --threshold 0.7 --out reports/llm_live_eval.json | tee /tmp/live-eval.txt
       - name: Exercise Lab 5 predict_churn tool span with API-contract mock
         env:
           MLFLOW_TRACKING_URI: http://localhost:5000
@@ -151,7 +153,9 @@ jobs:
           print("predict_churn API contract and MLflow TOOL span passed")
           PY
       - name: Run concurrency 1 and 4 benchmark
-        run: python -m llm.benchmark --base-url http://localhost:8001/v1 --model Qwen/Qwen3-0.6B --requests 4 --max-tokens 32 | tee /tmp/benchmark.txt
+        run: |
+          set -o pipefail
+          python -m llm.benchmark --base-url http://localhost:8001/v1 --model Qwen/Qwen3-0.6B --requests 4 --max-tokens 32 | tee /tmp/benchmark.txt
       - name: Upload live evidence
         if: always()
         uses: actions/upload-artifact@v4
