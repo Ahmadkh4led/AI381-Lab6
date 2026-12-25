@@ -12,4 +12,4 @@ resources:
 images:
   - name: churn-api
     newName: ghcr.io/ahmadkh4led/ai381-lab6
-    newTag: d71b819
+    newTag: f1446fe
