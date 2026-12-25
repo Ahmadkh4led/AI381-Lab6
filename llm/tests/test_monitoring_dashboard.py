@@ -1,8 +1,8 @@
 """Contract tests for the provisioned Lab 6 Grafana dashboard."""
 import json
-from pathlib import Path
 import re
 import textwrap
+from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
