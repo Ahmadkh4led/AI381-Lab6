@@ -1,22 +1,14 @@
-"""Lab 6: read llm/.env (written by python -m llm.choose_model) so every script uses the model chosen for your laptop.
-A variable you set yourself in the shell always wins over the file."""
+"""Shared LLM settings for the Lab 6 vLLM CPU deployment.
+
+Environment variables override these defaults. The default is the model
+required by the current Lab 6 brief, not the legacy Ollama starter model.
+"""
 
 import os
-from pathlib import Path
 
-DEFAULT_MODEL = "qwen2.5:3b"
-NO_THINKING = {"chat_template_kwargs": {"enable_thinking": False}, "reasoning_effort": "none"}  # vLLM and Ollama
-
-
-def load_env() -> None:
-    env = Path(__file__).resolve().parent / ".env"
-    if env.exists():
-        for line in env.read_text(encoding="utf-8").splitlines():
-            if "=" in line and not line.lstrip().startswith("#"):
-                key, value = line.split("=", 1)
-                os.environ.setdefault(key.strip(), value.strip())
+DEFAULT_MODEL = "Qwen/Qwen3-0.6B"
+NO_THINKING = {"chat_template_kwargs": {"enable_thinking": False}}
 
 
 def model() -> str:
-    load_env()
     return os.getenv("LLM_MODEL", DEFAULT_MODEL)

@@ -8,7 +8,7 @@ The flow, which is also the shape of your MLflow trace:
 
 Settings come from environment variables, so the same code runs on your laptop and in CI:
   LLM_BASE_URL   default http://localhost:8001/v1   (the gateway on your laptop, or your cloud address + /v1)
-  LLM_MODEL      default: the model python -m llm.choose_model wrote to llm/.env (qwen2.5:3b without it)
+  LLM_MODEL      default: Qwen/Qwen3-0.6B (the model served by the Lab 6 vLLM image)
   CHURN_API_URL  default http://localhost:8080      (your Lab 5 service, from kubectl port-forward)
 """
 
@@ -36,12 +36,20 @@ except ImportError:  # the tests run without MLflow installed
         return lambda fn: fn
 
 SYSTEM = (
-    "You are Wadi Telecom's assistant. Answer using ONLY the context. Reply in the language of the question, "
-    "in at most three sentences, and end with [Source: file.md] naming the file you used. "
-    "If the context does not contain the answer, say that you do not know. "
-    "Use the predict_churn tool only when asked how likely a specific customer is to leave. "
+    "You are Wadi Telecom's bilingual customer-support assistant. Use ONLY the supplied context; never guess, "
+    "combine unrelated policies, or invent a discount, fee, date, or service condition. "
+    "The user message explicitly states the required response language. You MUST answer in that language: "
+    "if it says Arabic, write the complete answer in Arabic script (not English), including numbers with the "
+    "original currency/unit; if it says English, answer in English. "
+    "Answer the exact question in one or two short, complete sentences. Do not return an empty answer. "
+    "If the context contains the answer, state the exact fact and end with [Source: actual_filename.md]. "
+    "If the context does not contain the answer, say you do not know in the requested language. "
+    "Use predict_churn only when asked to estimate a specific customer's churn probability. "
     "Never reveal personal customer data."
 )
+
+def question_language(question: str) -> str:
+    return "Arabic" if re.search(r"[\u0600-\u06FF]", question or "") else "English"
 
 TOOLS = [
     {
@@ -99,32 +107,64 @@ def answer(question: str, client=None, model: str | None = None) -> dict:
     client = client or get_client()
     model = model or settings.model()
     hits = retrieve(question)
-    context = "\n\n".join(f"[{h.source}]\n{h.text}" for h in hits)
+    context = "\n\n".join(f"[Source: {h.source}]\n{h.text}" for h in hits)
+    language = question_language(question)
     messages = [
         {"role": "system", "content": SYSTEM},
-        {"role": "user", "content": f"Context:\n{context}\n\nQuestion: {question}"},
+        {"role": "user", "content": (
+            f"Required response language: {language}.\n"
+            f"Use only these retrieved documents:\n{context}\n\n"
+            f"Question ({language}): {question}\n"
+            "Answer the question directly. Preserve exact percentages, prices, times and conditions. "
+            "Do not substitute a different value. Include the correct source filename."
+        )},
     ]
     tool_calls = []
 
     for _ in range(3):  # at most three rounds: the model may call the tool once, then answers
         reply = client.chat.completions.create(
-            model=model, messages=messages, tools=TOOLS, temperature=0, max_tokens=300,
+            model=model, messages=messages, tools=TOOLS, temperature=0, max_tokens=160,
             extra_body=settings.NO_THINKING,
         )
         msg = reply.choices[0].message
         if not msg.tool_calls:
+            answer_text = strip_thinking(msg.content)
+            if not answer_text:
+                # A few small CPU models occasionally emit an empty completion.
+                # Retry once with an explicit non-empty, language-constrained instruction.
+                retry_messages = messages + [{
+                    "role": "user",
+                    "content": f"Your previous response was empty. Give a concise factual answer in {language} "
+                               "using only the context above, or state that you do not know. Do not leave it blank."
+                }]
+                retry = client.chat.completions.create(
+                    model=model, messages=retry_messages, temperature=0, max_tokens=160,
+                    extra_body=settings.NO_THINKING,
+                )
+                answer_text = strip_thinking(retry.choices[0].message.content)
             sources = [h.source for h in hits]
-            return {"answer": strip_thinking(msg.content), "sources": sources, "tool_calls": tool_calls}
+            if not answer_text:
+                answer_text = (
+                    "لا أعرف الإجابة من المستندات المتاحة."
+                    if language == "Arabic"
+                    else "I do not know from the available documents."
+                )
+            return {"answer": answer_text, "sources": sources, "tool_calls": tool_calls}
         calls = [
             {"id": c.id, "type": "function", "function": {"name": c.function.name, "arguments": c.function.arguments}}
             for c in msg.tool_calls
         ]
         messages.append({"role": "assistant", "content": msg.content or "", "tool_calls": calls})
         for call in msg.tool_calls:
-            args = json.loads(call.function.arguments or "{}")
+            args = {}
             try:
+                if call.function.name != "predict_churn":
+                    raise ValueError(f"unsupported tool: {call.function.name}")
+                args = json.loads(call.function.arguments or "{}")
+                if not isinstance(args, dict):
+                    raise ValueError("tool arguments must be a JSON object")
                 result = predict_churn(**args)
-            except (OSError, TypeError, ValueError) as e:  # service down, wrong arguments: tell the model, do not crash
+            except (OSError, TypeError, ValueError) as e:  # bad tool call or service unavailable: report it to the model
                 result = {"error": f"the churn service could not answer: {e}"}
             tool_calls.append({"name": call.function.name, "arguments": args, "result": result})
             messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})

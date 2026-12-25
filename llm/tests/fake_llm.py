@@ -16,9 +16,9 @@ class FakeClient:
 
     def _create(self, model, messages, **kwargs):
         self.calls.append(messages)
-        question = messages[1]["content"].split("Question:", 1)[-1]
+        question = messages[1]["content"].split("Question (", 1)[-1].split("):", 1)[-1]
         already_called = any(m["role"] == "tool" for m in messages)
-        if "leave" in question and not already_called:
+        if ("leave" in question or "leave?" in question) and not already_called:
             args = {"tenure_months": 5, "monthly_charges": 89.9, "contract": "month-to-month",
                     "internet_service": "fiber", "support_calls": 3}
             call = NS(id="call_1", function=NS(name="predict_churn", arguments=json.dumps(args)))
@@ -26,8 +26,11 @@ class FakeClient:
         if already_called:
             text = "The chance of leaving is " + messages[-1]["content"] + " [Source: model]"
         else:
-            context = messages[1]["content"]
-            source = re.search(r"\[([\w.]+\.md)\]", context).group(1)
-            body = [ln for ln in context.splitlines() if ln and not ln.startswith(("#", "[", "Context", "Question"))]
+            context = messages[1]["content"].split("\n\nQuestion (", 1)[0]
+            source = re.search(r"\[Source: ([\w.]+\.md)\]", context).group(1)
+            body = [
+                line for line in context.splitlines()
+                if line.strip() and not line.startswith(("#", "[", "Required response", "Use only"))
+            ]
             text = (max(body, key=len) if body else context) + f" [Source: {source}]"
         return NS(choices=[NS(message=NS(content=text, tool_calls=None))])
