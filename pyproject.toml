@@ -7,6 +7,7 @@ select = ["E", "F", "I"]
 
 [tool.ruff.lint.per-file-ignores]
 "llm/tests/fake_llm.py" = ["E501"]
+"llm/tests/test_monitoring_dashboard.py" = ["I001"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "llm/tests"]
