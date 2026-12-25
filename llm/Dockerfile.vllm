@@ -5,12 +5,11 @@
 #   docker run --rm --shm-size 1g -p 8010:8000 ai381-llm-vllm:local
 #
 # CPU inference is memory-sensitive. The 1024-token context and one sequence
-# keep the initial footprint modest; validate the 2 vCPU / 4 GiB Azure target
-# before treating the cloud deployment as successful.
+# keep the initial footprint modest; the Azure 2 vCPU / 4 GiB target separately before deployment.
 FROM vllm/vllm-openai-cpu:v0.31.0-x86_64
 
 ENV HF_HOME=/opt/hf \
-    VLLM_CPU_KVCACHE_SPACE=0.25
+    VLLM_CPU_KVCACHE_SPACE=1
 
 # Download while the Hugging Face Hub is online; only force offline mode at runtime.
 RUN HF_HUB_OFFLINE=0 python3 -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen3-0.6B')"
