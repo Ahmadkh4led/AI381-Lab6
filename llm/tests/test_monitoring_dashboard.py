@@ -12,7 +12,7 @@ CONFIGMAP = ROOT / "monitoring" / "llm-dashboard-configmap.yaml"
 def load_dashboard():
     source = CONFIGMAP.read_text(encoding="utf-8")
     match = re.search(
-        r"^  lab6-llm-dashboard\\.json: \\|\\n((?:^    .*\\n|^\\n)*)",
+        r"^  lab6-llm-dashboard\.json: \|\n((?:^    .*\n|^\n)*)",
         source,
         flags=re.MULTILINE,
     )
@@ -42,7 +42,7 @@ def test_dashboard_queries_use_metrics_exported_by_gateway():
         for panel in dashboard["panels"]
         for target in panel.get("targets", [])
     ]
-    joined = "\\n".join(expressions)
+    joined = "\n".join(expressions)
     for metric in (
         "llm_requests_total",
         "llm_prompt_tokens_total",
